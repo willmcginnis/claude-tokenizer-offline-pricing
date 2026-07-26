@@ -1,0 +1,116 @@
+[project]
+name = "mdtokval"
+version = "0.1.0"
+description = "Validate the reconstructed Claude tokenizer against count_tokens on dense technical markdown"
+requires-python = ">=3.11"
+dependencies = ["regex"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+# ---- ruff: linter + formatter ---------------------------------------------
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+cache-dir = ".cache/ruff"
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    "D",        # docstrings (not enforced for internal helper scripts)
+    "E501",     # line-length handled by formatter
+    "COM812",   # trailing-comma — conflicts with formatter
+    "ISC001",   # implicit string concat — conflicts with formatter
+    "ANN401",   # disallow Any — the parent project's code is imported dynamically as Any
+    "S101",     # use of assert — fine in tests (per-file-ignored too)
+    "PLR2004",  # magic value comparison — too noisy
+    "FBT",      # boolean positional args — minor style
+    "TRY003",   # long exception messages — too restrictive
+    "EM",       # exception message strings — too restrictive
+    "T201",     # print statements — this project's scripts are CLIs
+    "FIX002",   # TODO comments allowed
+    "TD",       # TODO formatting rules
+    "CPY001",   # copyright headers — not a convention in this workspace
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*.py" = [
+    "ANN", "ARG", "S101", "PLR0913", "SLF001", "SIM300", "INP001", "PLR2004", "PT011", "FBT",
+    "S105", "S106", "S107",  # fake tokens in fixtures are the point; none are real credentials
+    "PLW0108",  # explicit lambdas keep injected stand-ins readable at the call site
+]
+# The scripts/ dir is orchestration: argv-driven CLIs that print and write files.
+"scripts/*.py" = ["INP001"]
+
+# ---- pyright: strict type checker -----------------------------------------
+
+[tool.pyright]
+strict = ["src/mdtokval"]
+pythonVersion = "3.11"
+include = ["src", "tests", "scripts"]
+exclude = ["**/__pycache__", ".venv", ".cache"]
+venvPath = "."
+venv = ".venv"
+# The tokenizer under test lives in the parent project and is imported, never copied.
+# These paths mirror what src/mdtokval/parent.py puts on sys.path at runtime.
+extraPaths = [
+    "tests",  # tests import shared helpers from conftest.py by name
+    # Local path to the upstream reconstruction this validates against; set per machine.
+]
+# The parent tokenizer project is imported dynamically (importlib) and ships no
+# stubs; its symbols land as Any by design — see src/mdtokval/parent.py.
+reportMissingTypeStubs = "none"
+
+# ---- pyrefly: SECOND strict type checker ----------------------------------
+
+[tool.pyrefly]
+project-includes = ["src", "tests", "scripts"]
+project-excludes = ["**/.venv/**", "**/.cache/**", "**/__pycache__/**"]
+python-interpreter = ".venv/bin/python"
+# Mirrors [tool.pyright] extraPaths — the parent tokenizer project is imported at runtime.
+search-path = [
+    "src",
+    "tests",  # tests import shared helpers from conftest.py by name
+    "scripts",  # excess_model imports the pricer's segmentation + bucket rule by name
+    # Local path to the upstream reconstruction this validates against; set per machine.
+]
+
+# ---- pytest --------------------------------------------------------------
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = "-q -m 'not integration'"
+markers = [
+    "integration: tests that hit the live count_tokens oracle. Slow, opt-in.",
+]
+
+# ---- coverage ------------------------------------------------------------
+
+[tool.coverage.run]
+branch = true
+source = ["src/mdtokval"]
+omit = ["tests/*", ".venv/*"]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",                # covered by per-site `# reason:` / `# see:`
+    "if __name__ == .__main__.:",      # entrypoint guard, never imported
+    "raise NotImplementedError",       # marker for abstract intent, not executable
+    "if TYPE_CHECKING:",               # TYPE_CHECKING block never runs at runtime
+    "^\\s*\\.\\.\\.$",                 # Protocol method stub bodies, never executed
+    ": \\.\\.\\.$",                    # same, written inline on the def line
+]
+
+# ---- vulture -------------------------------------------------------------
+
+[tool.vulture]
+paths = ["src/mdtokval", "scripts"]
+min_confidence = 80
+exclude = ["tests/*"]
+
+# ---- bandit --------------------------------------------------------------
+
+[tool.bandit]
+exclude_dirs = [".venv", "__pycache__", "tests", ".cache"]

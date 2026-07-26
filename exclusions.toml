@@ -1,0 +1,75 @@
+# Tagged exclusion rationales — see ~/.claude/skills/coding-style/SKILL.md Rule 5.
+# Inline `# reason:` covers one-off exclusions; entries here cover ones that repeat
+# across several sites, so the rationale is written once instead of per line.
+
+[exclusions.import-after-syspath]
+sites = [
+    "scripts/run_validation.py:30",
+    "scripts/run_validation.py:31",
+    "scripts/run_validation.py:36",
+    "scripts/run_validation.py:37",
+]
+category = "orchestration"
+rationale = """
+The runner is a script, not an installed console entry point, so it puts the project's
+src/ on sys.path before importing mdtokval. Those imports therefore have to sit below
+executable code, which is exactly what E402 flags. Hoisting them above the sys.path
+insert would break the script for anyone who has not pip-installed the package first —
+including the justfile recipes, which invoke it by path.
+"""
+considered_alternatives = """
+A console_scripts entry point in pyproject.toml would remove the sys.path dance, but it
+requires a reinstall after every edit, which is friction on a research harness that is
+edited between runs. A conftest-style sitecustomize is more indirection than the two
+lines it would save.
+"""
+re_review_trigger = "If this harness is ever installed as a package rather than run from the repo, drop the sys.path insert and these four exclusions with it."
+created = 2026-07-24
+last_reviewed = 2026-07-24
+
+[exclusions.deferred-parent-import]
+sites = [
+    "src/mdtokval/parent.py:load_encode",
+    "src/mdtokval/parent.py:load_fidelity",
+    "src/mdtokval/parent.py:load_reconstructor",
+    "scripts/price_documents.py:41",
+    "scripts/harvest_pretokens.py:39",
+]
+category = "io-adapter-import"
+rationale = """
+These imports resolve only after ensure_on_path() has added the parent tokenizer
+project's src/ and scripts/ dirs to sys.path, so they cannot be module-level imports
+(PLC0415 flags function-level imports). The indirection is the point: the tokenizer under
+test lives in another repo and is imported rather than copied, so that this project
+validates the real implementation instead of a fork of it.
+"""
+considered_alternatives = """
+Installing the parent project as an editable dependency would allow top-level imports,
+but it would couple this box's venv to the parent's packaging (the parent's scripts/ dir
+is not a package at all), and a stale install would silently validate old code.
+"""
+re_review_trigger = "If the parent project ever ships scripts/reconstructed_counter.py as part of an installable package, import it normally."
+created = 2026-07-24
+last_reviewed = 2026-07-24
+
+[exclusions.deferred-oracle-import]
+sites = [
+    "scripts/price_documents.py:score",
+]
+category = "orchestration"
+rationale = """
+The whole claim of this script is that predicting a document's token counts costs no
+oracle call. Importing the credential loader, the request pool and the cache at module
+level would load that machinery on the predict path too, where it is never used — and a
+reader checking the claim would have to prove it stays unused. Keeping the imports inside
+score() makes the separation structural: the predict path cannot reach the oracle because
+it never imports it.
+"""
+considered_alternatives = """
+Splitting predict and score into two modules would also work, but they share the document
+list, the pretoken segmentation and the payload schema, and duplicating those to satisfy a
+lint rule trades a real correctness risk for a cosmetic one.
+"""
+re_review_trigger = "If scoring ever moves to its own module, drop this exclusion with it."
+created = 2026-07-25
+last_reviewed = 2026-07-25

@@ -1,0 +1,9 @@
+# Measurement data is deliberately NOT published: ~4.4M oracle responses.
+# The method is in REPORT.md and scripts/; the corpus is regenerable from it.
+results/
+research/
+*.jsonl
+.venv/
+.cache/
+__pycache__/
+.coverage
