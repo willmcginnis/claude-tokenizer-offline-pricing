@@ -98,7 +98,7 @@ def main(argv: list[str] | None = None) -> int:
     rng = random.Random(11)  # noqa: S311  # nosec B311  # reason: reproducible sampling for a model fit, not cryptographic
     sample = rng.sample(pool, min(args.sample, len(pool)))
     print(
-        f"\nhiding {len(sample):,} of {len(pool):,} priced estate pretokens and re-mining joins ...",
+        f"\nhiding {len(sample):,} of {len(pool):,} priced harvested pretokens and re-mining joins ...",
         flush=True,
     )
 

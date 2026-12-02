@@ -142,17 +142,22 @@ def build_models(table: Mapping[str, int]) -> tuple[Callable[[str, str], int], i
 def training_table() -> dict[str, int]:
     """Everything measured, minus this evaluation's answers, with the guard asserted.
 
-    The blocklist accumulated across evaluations, so it holds two different things. The
+    The blocklist accumulated across evaluations, so it holds different kinds of entry. The
     answers for THIS evaluation are the 147 whole-line counts of the five fresh documents —
     those must stay out, absolutely. The rest are needed-strings of two *earlier* holdout
-    documents, and most of those are ordinary domain pretokens (`' tokenizer'`, `' corpus'`).
+    documents, plus any lines `evaluate_broad.py --score` has added; most of the needed-strings
+    are ordinary domain pretokens (`' tokenizer'`, `' corpus'`).
 
     Keeping a pretoken out because some unrelated document once needed it would understate
-    the result, so a legacy entry is readmitted on one condition: it appears independently in
-    the estate harvest, which read 8,087 markdown files and excluded all five held-out
-    documents by path. Such a pretoken was measured on estate frequency alone — the campaign
-    would have priced it with no holdout in existence. Anything failing that test (phrases,
-    whole lines) stays blocked.
+    the result, so any entry outside this evaluation's answers is readmitted on one condition:
+    it is in the `harvested` list of `pretoken-frequency.json`, from the markdown harvest,
+    which read 8,087 markdown files and excluded all five held-out documents by path. For
+    those five documents that membership is an independent occurrence: the harvest would have
+    found the pretoken with none of them in existence. It is not independent of
+    `evaluate_broad.py`'s lines, which are sampled from the harvest corpus, so a broad line
+    that is itself a single pretoken can be the sole source of its own harvest entry.
+    Anything failing the membership test (phrases, and whole lines that are not themselves a
+    harvested pretoken) stays blocked.
     """
     cache = load_cache()
     blocked = set(json.loads((REPO / "research" / "holdout-blocklist.json").read_text(encoding="utf-8")))
@@ -169,7 +174,7 @@ def training_table() -> dict[str, int]:
     print("=== LEAKAGE GUARD ===")
     print(f"  cache {len(cache):,} | blocklist {len(blocked):,}")
     print(f"  this evaluation's answers (never admitted) : {len(answers):,}")
-    print(f"  legacy entries readmitted via estate harvest: {len(readmitted):,}")
+    print(f"  legacy entries readmitted via markdown harvest: {len(readmitted):,}")
     print(f"  withheld from training                      : {len(withheld):,}")
     print(f"  training table                              : {len(train):,}")
     if set(train) & answers:

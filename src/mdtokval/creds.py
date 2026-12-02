@@ -1,6 +1,6 @@
 """Credential slots (pure parsing + one keychain airlock).
 
-Will keeps several Claude Code logins side by side as "slots": each is a
+A user may keep several Claude Code logins side by side as "slots": each is a
 ``CLAUDE_SECURESTORAGE_CONFIG_DIR`` pointing at its own config dir, and each has its own
 macOS keychain item holding that login's OAuth token. Spreading the oracle load across
 slots multiplies the available request rate, because the ``count_tokens`` rate limit is a
@@ -31,8 +31,9 @@ if TYPE_CHECKING:
 
 DEFAULT_ACCOUNT_USER = os.environ.get("MDTOKVAL_ACCOUNT_USER", getpass.getuser())
 
-# Where a local tracker records the slot -> keychain-service mapping. Machine-specific;
-# override with MDTOKVAL_TRACKER_CONFIG. Absent, the pool falls back to a single default slot.
+# Where a local tracker records the slot -> keychain-service mapping. Machine-specific; the
+# default path can be overridden with MDTOKVAL_TRACKER_CONFIG. The file must exist:
+# `load_slots` opens it directly, with no fallback.
 TRACKER_CONFIG = os.environ.get(
     "MDTOKVAL_TRACKER_CONFIG",
     str(Path.home() / ".config" / "mdtokval" / "accounts.json"),
@@ -126,8 +127,9 @@ def read_keychain_blob(  # pragma: no cover  # reason: subprocess IO adapter
     Exercised end-to-end by the integration-marked slot liveness check; the parsing it
     feeds (``parse_token``) is unit-tested directly.
     """
-    # Fixed argv, no shell. The only values that vary are a keychain service name and
-    # account name, both read from Will's own tracker config — nothing external reaches it.
+    # Fixed argv, no shell. The only values that vary are the keychain service name, read
+    # from the local tracker config by ``parse_slots``, and the account name, taken from
+    # MDTOKVAL_ACCOUNT_USER or the OS username — nothing external reaches it.
     argv = [  # `security` resolved via PATH is the documented macOS invocation
         "security",
         "find-generic-password",

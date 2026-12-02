@@ -1,14 +1,14 @@
 """Multi-slot ``count_tokens`` client.
 
 ``count_tokens`` is free — it runs no inference and bills no tokens — but it does consume
-request rate limit, and that limit is a per-account bucket. Rotating across Will's several
+request rate limit, and that limit is a per-account bucket. Rotating across several
 credential slots therefore multiplies throughput roughly by the number of slots.
 
 The rotation logic here is pure and injected-IO: the keychain read, the HTTPS call, and the
 sleep are all parameters, so the whole retry/rotate/refresh state machine is unit-testable
 without touching the network or the keychain.
 
-Failure policy, deliberately unclever (per Will: the 429s seen in the parent project were
+Failure policy, deliberately unclever (the 429s seen in the parent project were
 intermittent, so do not over-engineer around them):
 
 * ``401``/``403`` — this slot's short-lived token rotated underneath us. Re-read it from the

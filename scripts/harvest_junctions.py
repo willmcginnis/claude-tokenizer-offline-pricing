@@ -10,9 +10,11 @@ so 99.9% per junction (~98% whole-line) is about 6x the joins away.
 The staged FineWeb boundary representatives that fed earlier growth are exhausted — a re-run
 consumes all 1,181,991 for zero calls. This is the replacement, and it is a better source.
 
-For a pair of pretokens ``a`` and ``b`` that occur ADJACENT in real text, both halves are
-already priced (the estate pretoken campaign measured them), so a single measurement of
-``a+b`` yields one exact join observation:
+For a pair of pretokens ``a`` and ``b`` that occur ADJACENT in real text, a single
+measurement of ``a+b`` yields one exact join observation when both halves are already
+priced. The pretoken harvest priced most of them, but a pair is counted whenever its
+concatenation is nonblank and at most 60 characters (``MAX_PAIR``), so one half can be
+whitespace-only and unpriced. When both are priced:
 
     k(a, b) = f(a) + f(b) - f(a+b)
 
@@ -60,7 +62,7 @@ MAX_PAIR = 60
 
 
 def harvest_pairs() -> Counter[str]:
-    """Concatenations of adjacent pretokens, counted over the markdown estate."""
+    """Concatenations of adjacent pretokens, counted over the local markdown collection."""
     pairs: Counter[str] = Counter()
     for path in markdown_files():
         try:
@@ -84,7 +86,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     blocked = set(json.loads((REPO / "research" / "holdout-blocklist.json").read_text(encoding="utf-8")))
-    print("harvesting adjacent pretoken pairs from the estate ...", flush=True)
+    print("harvesting adjacent pretoken pairs from the collection ...", flush=True)
     pairs = harvest_pairs()
     print(f"  {len(pairs):,} distinct adjacent pairs, {sum(pairs.values()):,} occurrences")
 

@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
-"""Validate zero-oracle pricing on a wide, randomly-drawn slice of the markdown estate.
+"""Validate zero-oracle pricing on a wide, randomly-drawn slice of the local markdown collection.
 
 The five-document result rests on 147 lines. That is thin enough that a lucky draw could
 carry it, so this repeats the experiment on documents sampled at random from the 8,087
 markdown files the pretoken harvest walked. Those files contributed *pretokens* to the table;
-none of their **lines** were ever measured, which is exactly the deployment case — the domain's
-vocabulary is covered, and a document from that domain now has to be priced cold.
+the **lines** sampled from them are ones absent from that run's training table, which is exactly
+the deployment case — the domain's vocabulary is covered, and a document from that domain now
+has to be priced cold.
 
 Same discipline as the narrow evaluation: predictions are frozen to disk before any truth is
-fetched, and every line scored is added to the blocklist afterwards so it can never seed a
-later training table.
+fetched, and every line scored is added to the blocklist afterwards. That keeps it out of the
+tables that later calls to `price_documents.training_table` build, unless that function readmits
+it, which it does for any blocklist entry outside the five-document answers that is also a
+harvested pretoken. (`vocab_rounds.audit` and `audit_quiet` make their own readmission, against
+a different answer set.)
 
     .venv/bin/python scripts/evaluate_broad.py --files 40      # predict, freeze
     .venv/bin/python scripts/evaluate_broad.py --score         # measure truth, score

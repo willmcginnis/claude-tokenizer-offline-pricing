@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Harvest a frequency-ranked pretoken inventory from the local markdown estate.
+"""Harvest a frequency-ranked pretoken inventory from the local markdown collection.
 
 The diagnostic in `price_documents.py` settled where the remaining error is: when every
 pretoken of a line is already priced, the line comes out exact — 22 of 22 on never-measured
@@ -14,10 +14,10 @@ dense technical markdown, of which there is a large, free, perfectly matched cor
 machine.
 
 The five documents held out for evaluation are excluded by path, so their vocabulary is not
-harvested from themselves. Pretokens they happen to share with the rest of the estate are
+harvested from themselves. Pretokens they happen to share with the rest of the collection are
 legitimate: that is generalisation from a different corpus, which is the thing being tested.
 
-    .venv/bin/python scripts/harvest_pretokens.py [--top N] [--measure]
+    .venv/bin/python scripts/harvest_pretokens.py [--top N]
 """
 
 from __future__ import annotations
@@ -85,7 +85,7 @@ def harvest(paths: Iterable[Path]) -> Counter[str]:
     Dropping whitespace measures ``'86'``; merging asks for ``'    86'``. The campaign
     therefore priced a string the pricer never requests and never priced the one it does,
     which is why the predictor was still declining on whitespace-padded numbers after the
-    estate was supposedly covered. Those declines were ~48% of the whole residual.
+    collection was supposedly covered. Those declines were ~48% of the whole residual.
     """
     counts: Counter[str] = Counter()
     for path in paths:
@@ -121,7 +121,7 @@ def report(counts: Counter[str], priced: set[str]) -> list[tuple[str, int]]:
     print(f"\n=== PRETOKEN INVENTORY: {len(ranked):,} distinct, {total:,} occurrences ===")
     covered = sum(n for p, n in ranked if p in priced)
     print(f"  already priced : {sum(1 for p, _ in ranked if p in priced):,} distinct")
-    print(f"  occurrence coverage of the estate by what is priced: {covered / total:.2%}")
+    print(f"  occurrence coverage of the collection by what is priced: {covered / total:.2%}")
 
     print(f"\n  {'top-N by frequency':>20}{'occurrence share':>20}{'unpriced in N':>16}")
     running = 0
@@ -149,9 +149,10 @@ def main(argv: list[str] | None = None) -> int:
     ranked = report(counts, priced)
 
     staged = [p for p, _ in ranked[: args.top] if p not in priced]
-    # `harvested` is the audit record: every pretoken this estate sweep saw, holdout documents
-    # excluded by path. Membership in it is what justifies readmitting a legacy-blocked
-    # pretoken to a training table — see `price_documents.training_table`.
+    # `harvested` is the audit record: every eligible pretoken this sweep harvested
+    # (nonblank, at most MAX_PRETOKEN characters), holdout documents excluded by path.
+    # Membership in it is what justifies readmitting a legacy-blocked pretoken to a
+    # training table — see `price_documents.training_table`.
     RANKED.write_text(
         json.dumps({"targets": staged, "harvested": [p for p, _ in ranked], "ranked_through": args.top}),
         encoding="utf-8",
